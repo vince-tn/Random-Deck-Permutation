@@ -23,7 +23,7 @@ const Leaderboard = ({ onClose }) => {
     fetchLeaderboard();
   }, []);
 
-  if (loading) return <div className="leaderboard-popup">Loading...</div>;
+  if (loading) return <div className="leaderboard-popup">Loading...This might take a while at first...</div>;
   if (error) return <div className="leaderboard-popup">Error: {error}</div>;
 
   return (
