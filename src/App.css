@@ -224,34 +224,47 @@ button:disabled {
   visibility: hidden;
 }
 
-.flying .shuffle-canvas,
-.flying .shuffle-logo {
-  visibility: visible;
-}
-
 .shuffle-logo {
   position: absolute;
   top: var(--pile-y, 50%);
   left: 50%;
   z-index: 2;
+  width: clamp(170px, 48vw, 250px);
   transform: translate(-50%, -50%);
+  perspective: 700px;
   pointer-events: none;
-  visibility: hidden;
+}
+
+.flying .shuffle-canvas {
+  visibility: visible;
+}
+
+.shuffle-logo::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: radial-gradient(closest-side, rgba(6, 20, 18, 0.88) 35%, rgba(6, 20, 18, 0));
+  opacity: 0;
+  will-change: opacity;
+}
+
+.flying .shuffle-logo::before {
+  animation: dimPile 1.4s both;
+}
+
+.shuffle-logo div {
+  position: relative;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
 .shuffle-logo img {
   display: block;
-  width: clamp(92px, 25vw, 150px);
-  aspect-ratio: 1;
-  padding: clamp(14px, 4vw, 24px);
-  background: var(--space);
-  border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--aurora), 0 0 34px 6px rgba(143, 217, 189, 0.45);
+  width: 100%;
 }
 
-.flying .shuffle-logo img {
-  will-change: transform, opacity;
-  animation: logoSpin 1.15s 0.2s both;
+.flying .shuffle-logo div {
+  animation: logoSpin 1.25s 0.15s both;
 }
 
 .card-container.dragging-out {
@@ -531,11 +544,15 @@ button:disabled {
   color: rgba(244, 241, 230, 0.75);
 }
 
+@keyframes dimPile {
+  30%, 72% { opacity: 1; }
+}
+
 @keyframes logoSpin {
-  0% { opacity: 0; transform: rotate(-180deg) scale(0.6); animation-timing-function: ease-out; }
-  28% { opacity: 1; transform: rotate(0deg) scale(1); animation-timing-function: ease-in-out; }
-  72% { opacity: 1; transform: rotate(360deg) scale(1); animation-timing-function: ease-in; }
-  100% { opacity: 0; transform: rotate(450deg) scale(0.8); }
+  0% { opacity: 0; transform: rotateX(25deg) rotateY(-150deg) scale(0.5); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  30% { opacity: 1; transform: rotateX(12deg) rotateY(-15deg) scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+  75% { opacity: 1; transform: rotateX(-10deg) rotateY(375deg) scale(1); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: rotateX(0deg) rotateY(430deg) scale(0.8); }
 }
 
 @keyframes spin {

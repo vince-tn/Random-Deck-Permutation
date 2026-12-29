@@ -102,7 +102,7 @@ const placeCard = (ctx, card, stops, progress, ratio) => {
   ctx.drawImage(card.sprite, -card.width / 2, -card.height / 2, card.width, card.height);
 };
 
-export const playShuffle = (canvas, grid, image) => new Promise((resolve) => {
+export const playShuffle = (canvas, grid, image) => new Promise((resolve, reject) => {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   const slots = [...grid.children].map((slot) => ({
     x: slot.offsetLeft + slot.offsetWidth / 2,
@@ -135,9 +135,17 @@ export const playShuffle = (canvas, grid, image) => new Promise((resolve) => {
       placeCard(ctx, card, stops, Math.min(Math.max((elapsed - delay) / duration, 0), 1), ratio);
     });
 
-    if (elapsed < duration + maxDelay) requestAnimationFrame(drawFrame);
+    if (elapsed < duration + maxDelay) requestAnimationFrame(nextFrame);
     else resolve();
   };
 
-  requestAnimationFrame(drawFrame);
+  function nextFrame(now) {
+    try {
+      drawFrame(now);
+    } catch (error) {
+      reject(error);
+    }
+  }
+
+  requestAnimationFrame(nextFrame);
 });

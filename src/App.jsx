@@ -185,7 +185,7 @@ function App() {
             </div>
             <canvas ref={canvasRef} className="shuffle-canvas" aria-hidden="true" />
             <div className="shuffle-logo" aria-hidden="true">
-              <img src={logoInverted} alt="" />
+              <div><img src={logoInverted} alt="" /></div>
             </div>
             <img ref={backRef} src={cardBack} alt="" hidden />
           </div>
