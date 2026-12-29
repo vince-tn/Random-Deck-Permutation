@@ -39,7 +39,7 @@ function App() {
   const [hasShuffled, setHasShuffled] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragCount, setDragCount] = useState(0);
-  const [isShuffling, setIsShuffling] = useState(false);
+  const [shufflePhase, setShufflePhase] = useState('');
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -47,6 +47,7 @@ function App() {
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState(null);
   const gridRef = useRef(null);
+  const isShuffling = shufflePhase !== '';
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -73,15 +74,16 @@ function App() {
       slot.style.setProperty('--pull-y', `${centerY - slot.offsetTop - slot.offsetHeight / 2}px`);
     });
 
-    setIsShuffling(true);
+    setShufflePhase('gathering');
     setRevealed(false);
     setTimeout(() => {
       setCards(prev => fisherYatesShuffle(prev));
       setHasShuffled(true);
       setDragCount(0);
       setDraggedIndex(null);
-      setIsShuffling(false);
-    }, 750);
+      setShufflePhase('returning');
+      setTimeout(() => setShufflePhase(''), 650);
+    }, 1500);
   };
 
   const toggleReveal = () => {
@@ -165,16 +167,21 @@ function App() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setDraggedIndex(null)}
         >
-          <div ref={gridRef} className={`card-grid ${isShuffling ? 'collapsing' : ''}`}>
-            {cards.map((code, index) => (
-              <CardSlot
-                key={index}
-                index={index}
-                code={code}
-                revealed={revealed}
-                disabled={dragCount >= dragLimit || isShuffling || saving}
-              />
-            ))}
+          <div className="table">
+            <div ref={gridRef} className={`card-grid ${shufflePhase}`}>
+              {cards.map((code, index) => (
+                <CardSlot
+                  key={index}
+                  index={index}
+                  code={code}
+                  revealed={revealed}
+                  disabled={dragCount >= dragLimit || isShuffling || saving}
+                />
+              ))}
+            </div>
+            <div className={`shuffle-logo ${shufflePhase}`} aria-hidden="true">
+              <img src={logo} alt="" />
+            </div>
           </div>
           <DragOverlay dropAnimation={null}>
             {draggedIndex !== null && (

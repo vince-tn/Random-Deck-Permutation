@@ -183,13 +183,18 @@ button:disabled {
   background: rgba(244, 241, 230, 0.24);
 }
 
+.table {
+  position: relative;
+  width: 100%;
+  max-width: 1100px;
+}
+
 .card-grid {
   position: relative;
   display: grid;
   grid-template-columns: repeat(13, minmax(0, 1fr));
   gap: clamp(5px, 1vw, 12px);
   width: 100%;
-  max-width: 1100px;
 }
 
 .card-container {
@@ -201,16 +206,47 @@ button:disabled {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.1);
 }
 
 .card-container.locked {
   cursor: default;
 }
 
-.collapsing .card-container {
-  transform: translate(var(--pull-x), var(--pull-y)) rotate(300deg) scale(0.12);
-  transition: transform 0.65s cubic-bezier(0.6, 0, 0.9, 0.4);
+.gathering .card-container {
+  animation: gather 0.6s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+}
+
+.returning .card-container {
+  animation: comeBack 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.shuffle-logo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.shuffle-logo img {
+  width: clamp(130px, 38vw, 210px);
+  filter: invert(1) drop-shadow(0 0 22px rgba(143, 217, 189, 0.55));
+}
+
+.shuffle-logo.gathering {
+  visibility: visible;
+  animation: logoIn 0.6s 0.15s ease-out both;
+}
+
+.shuffle-logo.gathering img {
+  animation: logoTurn 0.75s 0.75s cubic-bezier(0.6, 0, 0.4, 1) both;
+}
+
+.shuffle-logo.returning {
+  visibility: visible;
+  animation: logoOut 0.4s ease-in both;
 }
 
 .card-container.dragging-out {
@@ -488,6 +524,32 @@ button:disabled {
   margin: 0.6rem 0 0;
   font-size: 0.85rem;
   color: rgba(244, 241, 230, 0.75);
+}
+
+@keyframes gather {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--pull-x) * 0.2), calc(var(--pull-y) * 0.2)) scale(0.94);
+  }
+}
+
+@keyframes comeBack {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--pull-x) * 0.2), calc(var(--pull-y) * 0.2)) scale(0.94);
+  }
+}
+
+@keyframes logoIn {
+  from { opacity: 0; transform: rotate(-160deg) scale(0.8); }
+}
+
+@keyframes logoTurn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes logoOut {
+  to { opacity: 0; transform: scale(1.08); }
 }
 
 @keyframes spin {
