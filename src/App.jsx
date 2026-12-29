@@ -55,6 +55,10 @@ function App() {
   );
 
   useEffect(() => {
+    fetch(`${API_URL}/health`).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 9000);
     return () => clearTimeout(timer);

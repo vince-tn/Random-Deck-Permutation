@@ -117,6 +117,16 @@ function factorial(num) {
   return result;
 }
 
+app.get("/health", async (req, res) => {
+  try {
+    await Combination.exists({});
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Health check error:", err.message);
+    res.status(503).json({ ok: false });
+  }
+});
+
 app.get("/api/leaderboard", async (req, res) => {
   try {
     const allCombinations = await Combination.find({});
