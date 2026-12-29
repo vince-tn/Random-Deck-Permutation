@@ -1,0 +1,74 @@
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(2, 8, 8, 0.78);
+  animation: fadeIn 0.2s ease;
+}
+
+.modal-popup {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  max-height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: 0 0 0 5px var(--space), 0 0 0 6px var(--aurora), 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: dealIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1rem 1rem 1.5rem;
+  border-bottom: 1px solid rgba(10, 31, 28, 0.16);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(0.95rem, 4vw, 1.25rem);
+  line-height: 1.35;
+}
+
+.close-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--paper);
+  background: var(--space);
+  border-radius: 50%;
+}
+
+.close-btn:hover {
+  background: var(--crimson);
+}
+
+.modal-body {
+  padding: 1.25rem 1.5rem 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: 1.6;
+}
+
+.modal-body p {
+  margin: 0 0 1rem;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes dealIn {
+  from { opacity: 0; transform: translateY(40px) rotate(-3deg); }
+}

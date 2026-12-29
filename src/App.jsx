@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import './App.css';
+import Card from './components/Card';
+import CardSlot from './components/CardSlot';
 import Leaderboard from './pages/Leaderboard';
 import About from './pages/About';
-import { FaGithub, FaReddit, FaInstagram } from "react-icons/fa";
+import { API_URL } from './api';
+import { FaGithub, FaReddit } from "react-icons/fa";
 import logo from './assets/card-logo.svg';
 import portlogo from './assets/logo-inverted.png';
 
@@ -14,12 +18,7 @@ const cardCodes = [
   "AC", "2C", "3C", "4C", "5C", "6C", "7C", "8C", "9C", "0C", "JC", "QC", "KC"
 ];
 
-const generateDeck = () => {
-  return cardCodes.map(code => ({
-    code,
-    image: `https://deckofcardsapi.com/static/img/${code}.png`
-  }));
-};
+const dragLimit = 5;
 
 const fisherYatesShuffle = (deck) => {
   const shuffled = [...deck];
@@ -30,305 +29,204 @@ const fisherYatesShuffle = (deck) => {
   return shuffled;
 };
 
+const findDropTarget = (args) => {
+  return args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
+};
+
 function App() {
-  const [cards, setCards] = useState(generateDeck());
+  const [cards, setCards] = useState(cardCodes);
   const [revealed, setRevealed] = useState(false);
   const [hasShuffled, setHasShuffled] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragCount, setDragCount] = useState(0);
-  const dragLimit = 5;
   const [isShuffling, setIsShuffling] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [saving, setSaving] = useState(false);
-  // const [touchStart, setTouchStart] = useState({ x: 0, y: 0 });
-  // const [touchDragIndex, setTouchDragIndex] = useState(null);
-  // const [touchCurrentIndex, setTouchCurrentIndex] = useState(null);
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [notice, setNotice] = useState(null);
+  const gridRef = useRef(null);
 
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+    useSensor(KeyboardSensor)
+  );
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 9000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  
   const shuffleCards = () => {
+    const grid = gridRef.current;
+    const centerX = grid.offsetWidth / 2;
+    const centerY = grid.offsetHeight / 2;
+    [...grid.children].forEach((slot) => {
+      slot.style.setProperty('--pull-x', `${centerX - slot.offsetLeft - slot.offsetWidth / 2}px`);
+      slot.style.setProperty('--pull-y', `${centerY - slot.offsetTop - slot.offsetHeight / 2}px`);
+    });
+
     setIsShuffling(true);
     setRevealed(false);
     setTimeout(() => {
-      setCards(fisherYatesShuffle(cards));
+      setCards(prev => fisherYatesShuffle(prev));
       setHasShuffled(true);
       setDragCount(0);
       setDraggedIndex(null);
       setIsShuffling(false);
-    }, 500);
-  }
+    }, 750);
+  };
+
   const toggleReveal = () => {
     setRevealed(prev => !prev);
   };
 
-//   const handleSave = () => {
-//     if (!hasShuffled) {
-//       alert("Shuffle the cards first before saving");
-//       return;
-//     }
-//     console.log("Permutation Saved:", cards.map(c => c.code));
-//   };
-
-  const handleDragStart = (index, event) => {
-    setDraggedIndex(index);
-    const dragGhost = event.target.cloneNode(true);
-    dragGhost.style.opacity = "1";
-    dragGhost.style.position = "absolute";
-    dragGhost.style.top = "-9999px";
-    document.body.appendChild(dragGhost);
-    // event.dataTransfer.setDragImage(dragGhost);
-    
-    // dragGhost.style.width = `${event.target.offsetWidth}px`;
-    // dragGhost.style.height = `${event.target.offsetHeight}px`;
-    setTimeout(() => document.body.removeChild(dragGhost), 0);
-};
-
-  // const handleTouchStart = (e, index) => {
-  //   setTouchDragIndex(index);
-  //   const touch = e.touches[0];
-  //   setTouchStart({ x: touch.clientX, y: touch.clientY });
-  // };
-
-  // const handleTouchMove = (e, index) => {
-  //   if (touchDragIndex === null) return;
-
-  //   const touch = e.touches[0];
-  //   const dx = Math.abs(touch.clientX - touchStart.x);
-  //   const dy = Math.abs(touch.clientY - touchStart.y);
-
-  //   if (dx > dy) {
-  //     e.preventDefault();
-  //     setTouchCurrentIndex(index);
-  //   }
-  // };
-
-  // const handleTouchEnd = () => {
-  //   if (touchDragIndex === null || touchCurrentIndex === null) {
-  //     setTouchDragIndex(null);
-  //     setTouchCurrentIndex(null);
-  //     return;
-  //   }
-
-  //   if (dragCount >= dragLimit || touchDragIndex === touchCurrentIndex) {
-  //     setTouchDragIndex(null);
-  //     setTouchCurrentIndex(null);
-  //     return;
-  //   }
-
-  //   // Swap cards
-  //   const newCards = [...cards];
-  //   [newCards[touchDragIndex], newCards[touchCurrentIndex]] =
-  //     [newCards[touchCurrentIndex], newCards[touchDragIndex]];
-
-  //   setCards(newCards);
-  //   setDragCount(prev => prev + 1);
-
-  //   setTouchDragIndex(null);
-  //   setTouchCurrentIndex(null);
-  // };
-
-  const handleSave = async () => {
-    const saveBtn = document.getElementById("savebtn");
-    const emailInput = document.querySelector('.email-section input[type="email"]').value;
-    const usernameInput = document.querySelector('.email-section input[type="text"]').value;
-      
-    saveBtn.disabled = true;
+  const handleSave = async (e) => {
+    e.preventDefault();
 
     if (!hasShuffled) {
-      alert("Shuffle the cards first before saving");
-      saveBtn.disabled = false;
-      return;
-    } 
-    if (!emailInput) {
-      alert("Please enter your email");
-      saveBtn.disabled = false;
+      setNotice({ type: 'error', text: 'Shuffle the cards first before saving.' });
       return;
     }
-    if (!usernameInput) {
-      alert("Please enter a username");
-      saveBtn.disabled = false;
-      return;
-    }
+
     setSaving(true);
+    setNotice(null);
     try {
-      const response = await fetch("https://random-deck-permutation.onrender.com/save-combination", {
+      const response = await fetch(`${API_URL}/save-combination`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          email: emailInput,
-          combination: cards.map(c => c.code), //.join(", ")
-          username: usernameInput || undefined
-        })
+        body: JSON.stringify({ email: email.trim(), combination: cards, username: username.trim() })
       });
 
       const data = await response.json();
       if (response.ok) {
-        setSaving(false);
-        alert("Combination Saved and E-mail sent! \n\nNote: Saving a new combination with the same e-mail will overwrite the previous entry.");
+        setNotice({ type: 'success', text: `${data.message} Saving again with the same e-mail will overwrite this deck.` });
         setHasShuffled(false);
         setDragCount(0);
-        setDraggedIndex(null);
-        setCards(generateDeck());
-        
+        setRevealed(false);
+        setCards(cardCodes);
       } else {
-        setSaving(false);
-        alert(`Error: ${data.error}`);
+        setNotice({ type: 'error', text: data.error });
       }
     } catch (error) {
-      setSaving(false);
       console.error("Error saving combination:", error);
-      alert("Failed to save combination.");
+      setNotice({ type: 'error', text: "Couldn't reach the server. Your deck is still here, so try saving again." });
     } finally {
-    saveBtn.disabled = false;
+      setSaving(false);
     }
   };
 
-
-  const handleDrop = (index) => {
-    if (dragCount >= dragLimit || draggedIndex === null || draggedIndex === index) return;
+  const handleDragEnd = ({ active, over }) => {
+    setDraggedIndex(null);
+    if (!over || active.id === over.id || dragCount >= dragLimit) return;
 
     const newCards = [...cards];
-    [newCards[draggedIndex], newCards[index]] = [newCards[index], newCards[draggedIndex]];
+    [newCards[active.id], newCards[over.id]] = [newCards[over.id], newCards[active.id]];
 
     setCards(newCards);
     setDragCount(prev => prev + 1);
-    setDraggedIndex(null);
-  };
-
-  const handleDragOver = (e) => {
-    e.preventDefault();
-  };
-
-  const handleDragEnd = () => {
-    const ghost = document.getElementById("drag-ghost");
-    if (ghost) ghost.remove();
-    setDraggedIndex(null);
   };
 
   return (
     <div className="app">
       <header className="app-header">
-        <div className="header-left">
-          <a href="https://www.randomdeckpermutation.site/" className="logo"><img src={logo} alt="logo" /></a>
-          <button>RANDOMDECK</button>
-        </div>
-        <div className="header-right">
+        <a href="https://www.randomdeckpermutation.site/" className="brand">
+          <img src={logo} alt="" />
+          RANDOMDECK
+        </a>
+        <nav className="header-nav">
           <button onClick={() => setShowAbout(true)}>About</button>
-          <button style={{ marginLeft: '5px' }} onClick={() => setShowLeaderboard(true)}>Leaderboard</button>
-          <button style={{ marginRight: '5px' }}><a href='https://www.paulalcantara.site/'>Visit Me ☕︎</a></button>
-        </div>
+          <button onClick={() => setShowLeaderboard(true)}>Leaderboard</button>
+          <a href='https://www.paulalcantara.site/'>Visit Me</a>
+        </nav>
       </header>
 
-      <div className="body">
-
-        <div className="header-center">
-          <button id="shufflebtn" onClick={shuffleCards}>SHUFFLE</button>
-          <button id="flipbtn" onClick={toggleReveal} style={{ marginLeft: '10px' }}>
+      <main className="body">
+        <div className="controls">
+          <button id="shufflebtn" onClick={shuffleCards} disabled={isShuffling || saving}>SHUFFLE</button>
+          <button id="flipbtn" onClick={toggleReveal} disabled={isShuffling}>
             {revealed ? 'Hide' : 'Reveal'}
           </button>
         </div>
 
-        {isShuffling && (
-          <div className="loading-overlay">
-            <div className="loading-spinner"></div>
-            <p>Shuffling...</p>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={findDropTarget}
+          onDragStart={({ active }) => setDraggedIndex(active.id)}
+          onDragEnd={handleDragEnd}
+          onDragCancel={() => setDraggedIndex(null)}
+        >
+          <div ref={gridRef} className={`card-grid ${isShuffling ? 'collapsing' : ''}`}>
+            {cards.map((code, index) => (
+              <CardSlot
+                key={index}
+                index={index}
+                code={code}
+                revealed={revealed}
+                disabled={dragCount >= dragLimit || isShuffling || saving}
+              />
+            ))}
           </div>
-        )}
-
-        <div className="card-grid">
-          {cards.map((card, index) => (
-            <div
-              key={index}
-              className={`card-container ${draggedIndex === index && dragCount < dragLimit ? 'dragging-out' : ''}`}
-              onDragOver={handleDragOver}
-              onDrop={() => handleDrop(index)}
-              onDragEnd={handleDragEnd}
-            >
-          <div
-            className={`card ${revealed ? 'revealed' : ''}`}
-            draggable={dragCount < dragLimit}
-            onDragStart={(e) => handleDragStart(index, e)}
-            onDragOver={handleDragOver}
-            onDragEnd={handleDragEnd}
-          >
-
-                <div className="card-inner">
-                  <div className="card-front">
-                    <img src={card.image} alt={card.code} />
-                  </div>
-                  <div className="card-back">
-                    <img src="https://deckofcardsapi.com/static/img/back.png" alt="Back of card" />
-                  </div>
-                </div>
+          <DragOverlay dropAnimation={null}>
+            {draggedIndex !== null && (
+              <div className="card-lifted">
+                <Card code={cards[draggedIndex]} revealed={revealed} />
               </div>
-            </div>
-          ))}
-        </div>
+            )}
+          </DragOverlay>
+        </DndContext>
 
         <p id="text-under">
-          Drag & Drop to swap cards. (Swaps used: {dragCount} / {dragLimit})<br/>Note: Mobile version doesn't support drag & drop...yet
+          <b>Swaps used: {dragCount} / {dragLimit}</b>
+          <span className="hint-mouse">Drag a card onto another to swap.</span>
+          <span className="hint-touch">Hold and drag a card onto another to swap.</span>
         </p>
 
-        <div className="email-section">
-          <input id="username" type="text" placeholder="Username" />
-          <input id="email" type="email" placeholder="Enter your email" />        
-          <button id="savebtn" onClick={handleSave}>Save</button>
+        <form className="email-section" onSubmit={handleSave}>
+          <input type="text" aria-label="Username" placeholder="Username" autoComplete="nickname" maxLength={24} required value={username} onChange={(e) => setUsername(e.target.value)} />
+          <input type="email" aria-label="Email" placeholder="Enter your email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button id="savebtn" type="submit" disabled={saving}>Save</button>
+        </form>
+      </main>
+
+      <footer className="app-footer">
+        <div className="icons">
+          <a href="https://github.com/vince-tn" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+            <FaGithub size={28} />
+          </a>
+          <a href='https://www.paulalcantara.site/' target='_blank' rel='noopener noreferrer' aria-label="Portfolio">
+            <img src={portlogo} alt='' />
+          </a>
+          <a href="https://www.reddit.com/user/vince_tn/" target="_blank" rel="noopener noreferrer" aria-label="Reddit">
+            <FaReddit size={28} />
+          </a>
         </div>
+        <p className='notgamblingsite'>Not a gambling site.</p>
+      </footer>
 
-        {saving && (
-          <div className="loading-overlay">
-            <div className="loading-spinner"></div>
-            <p>Saving...</p>
-          </div>
-        )}
-
-      {showLeaderboard && (
-        <Leaderboard onClose={() => setShowLeaderboard(false)} />
+      {saving && (
+        <div className="loading-overlay" role="status">
+          <div className="loading-spinner"></div>
+          <p>Saving... This might take up to a minute at first.</p>
+        </div>
       )}
-      {showAbout && (
-        <About onClose={() => setShowAbout(false)} />
-      )}
-      </div>
-        <footer className="app-footer">
-          <div className="icons">
-            <a
-              id='github-icon'
-              href="https://github.com/vince-tn"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="github-icon"
-            >
-              <FaGithub size={30}/>
-            </a>
-            <a
-              id='portfolio-icon'
-              href='https://www.paulalcantara.site/'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='portfolio-icon'
-            >
-              <img src={portlogo} alt='Portfolio Website' className='portfolio-icon' viewBox="0 0 100 100"/>
-            </a>
-            <a
-              id='reddit-icon'
-              href="https://www.reddit.com/user/vince_tn/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="reddit-icon"
-            >
-              <FaReddit size={30}/>
-            </a>
-          </div>
-        </footer>
-        <div><p className='notgamblingsite'>Not a gambling site.</p></div>
 
+      {notice && (
+        <div className={`notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+          <p>{notice.text}</p>
+          <button aria-label="Dismiss" onClick={() => setNotice(null)}>✕</button>
+        </div>
+      )}
+
+      {showLeaderboard && <Leaderboard onClose={() => setShowLeaderboard(false)} />}
+      {showAbout && <About onClose={() => setShowAbout(false)} />}
     </div>
   );
-
 }
 
 export default App;

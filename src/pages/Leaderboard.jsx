@@ -1,5 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import Modal from "../components/Modal";
+import { API_URL } from "../api";
 import "./Leaderboard.css";
+
+const symbols = { S: "\u2660\uFE0E", H: "\u2665\uFE0E", D: "\u2666\uFE0E", C: "\u2663\uFE0E" };
 
 const Leaderboard = ({ onClose }) => {
   const [data, setData] = useState([]);
@@ -9,7 +13,7 @@ const Leaderboard = ({ onClose }) => {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        const res = await fetch("https://random-deck-permutation.onrender.com/api/leaderboard");
+        const res = await fetch(`${API_URL}/api/leaderboard`);
         if (!res.ok) throw new Error("Failed to fetch leaderboard");
         const json = await res.json();
         setData(json);
@@ -23,38 +27,34 @@ const Leaderboard = ({ onClose }) => {
     fetchLeaderboard();
   }, []);
 
-  if (loading) return <div className="leaderboard-popup">Loading...This might take a while at first...</div>;
-  if (error) return <div className="leaderboard-popup">Error: {error}</div>;
-
   return (
-    <div className="leaderboard-overlay">
-      <div className="leaderboard-popup">
-        <div className="leaderboard-header">
-          <h2>MOST CONSECUTIVE CARD MATCHES</h2>
-          <button className="close-btn" onClick={onClose}>X</button>
+    <Modal title="MOST CONSECUTIVE CARD MATCHES" onClose={onClose}>
+      {loading && (
+        <div className="leaderboard-status">
+          <div className="loading-spinner"></div>
+          <p>Loading... This might take up to a minute at first.</p>
         </div>
-        <div className="leaderboard-table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Rank</th>
-                <th>Users</th>
-                <th>Combination</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((entry) => (
-                <tr key={entry.rank + "-" + entry.users.join(",")}>
-                  <td>{entry.rank}</td>
-                  <td>{entry.users.join(", ")}</td>
-                  <td>{entry.combination.join(" - ")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      )}
+      {error && <p className="leaderboard-status">Couldn't load the leaderboard. Close this and try again in a minute.</p>}
+      {!loading && !error && data.length === 0 && <p className="leaderboard-status">No matches yet. Save a deck to be the first.</p>}
+      {data.length > 0 && (
+        <ol className="leaderboard-list">
+          {data.map((entry) => (
+            <li key={entry.rank + "-" + entry.users.join(",")}>
+              <span className="leaderboard-rank">{entry.rank}</span>
+              <span className="leaderboard-users">{entry.users.join(" & ")}</span>
+              <span className="leaderboard-cards">
+                {entry.combination.map((code, i) => (
+                  <span key={i} className={/[HD]$/.test(code) ? "mini-card red" : "mini-card"}>
+                    {code[0] === "0" ? "10" : code[0]}{symbols[code[1]]}
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Modal>
   );
 };
 

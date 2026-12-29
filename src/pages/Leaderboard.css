@@ -1,87 +1,65 @@
-.leaderboard-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5); /* dim effect */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999;
-}
-
-.leaderboard-popup {
-  position: fixed;
-  /* top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%); */
-  background: url('/tortoise-shell.svg') center center / cover no-repeat;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-  z-index: 1000;
-  width: 500px;
-  max-height: 80vh;
-  overflow-y: auto;
-  animation: fadeIn 0.3s ease;
-  animation: slideDown 0.3s ease forwards;
-  border: #00473c 0.5rem solid;
-}
-
-.leaderboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-}
-
-.leaderboard-header h2 {
+.leaderboard-list {
   margin: 0;
-  color: #00473c;
+  padding: 0;
+  list-style: none;
 }
 
-.leaderboard-header button {
-  background: #ff4d4d;
-  border: none;
-  color: white;
-  padding: 5px 10px;
-  cursor: pointer;
-  border-radius: 6px;
+.leaderboard-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(10, 31, 28, 0.14);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
+.leaderboard-list li:last-child {
+  border-bottom: none;
 }
 
-th, td {
-  text-align: left;
-  padding: 8px;
-  border-bottom: 1px solid #ddd;
+.leaderboard-rank {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--felt);
+}
+
+.leaderboard-users {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.mini-card {
+  min-width: 2.3rem;
+  padding: 0.25rem 0.3rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid rgba(10, 31, 28, 0.25);
   border-radius: 5px;
 }
 
-th {
-  background: #d7efe7;
+.mini-card.red {
+  color: #c4003f;
 }
 
-@media (max-width: 600px) {
-  .leaderboard-popup {
-    width: 90%;
-    max-height: 90vh;
+.leaderboard-status {
+  padding: 1rem 0;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .leaderboard-list li {
+    grid-template-columns: 1.6rem minmax(0, 1fr);
   }
-  .leaderboard-header h2 {
-    font-size: 1.5rem;
+
+  .leaderboard-cards {
+    grid-column: 2;
   }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-20px); }
-  to { opacity: 1; transform: translateY(0); }
 }

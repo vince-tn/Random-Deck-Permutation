@@ -1,13 +1,10 @@
 require("dotenv").config();
 const express = require("express");
-const nodemailer = require("nodemailer");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const { sendMail, checkMailer } = require("./mailer");
 
-mongoose.connect(process.env.MONGO_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-})
+mongoose.connect(process.env.MONGO_URI)
 .then(() => console.log("MongoDB connected"))
 .catch(err => console.error("MongoDB connection error:", err));
 
@@ -23,13 +20,23 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const sgTransport = require("nodemailer-sendgrid-transport");
+const isFullDeck = (combination) =>
+  Array.isArray(combination) &&
+  combination.length === 52 &&
+  new Set(combination).size === 52 &&
+  combination.every(code => typeof code === "string" && /^[A2-90JQK][SHDC]$/.test(code));
 
 app.post("/save-combination", async (req, res) => {
-  const { email, combination } = req.body;
+  const { email, combination, username } = req.body || {};
 
-  if (typeof email !== "string" || !email || !Array.isArray(combination)) {
-    return res.status(400).json({ error: "Email and combination are required" });
+  if (typeof email !== "string" || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email)) {
+    return res.status(400).json({ error: "Please enter a valid email" });
+  }
+  if (typeof username !== "string" || !username.trim() || username.length > 24) {
+    return res.status(400).json({ error: "Please enter a username of up to 24 characters" });
+  }
+  if (!isFullDeck(combination)) {
+    return res.status(400).json({ error: "The deck must have all 52 cards" });
   }
 
   try {
@@ -40,13 +47,13 @@ app.post("/save-combination", async (req, res) => {
       if (JSON.stringify(existing.combination) === JSON.stringify(combination)) {
         isSelfWin = true;
       } else {
-        existing.username = req.body.username || existing.username;
+        existing.username = username;
         existing.combination = combination;
         existing.savedAt = new Date();
         await existing.save();
       }
     } else {
-      await Combination.create({ email, combination, username: req.body.username });
+      await Combination.create({ email, combination, username });
     }
 
     const matchingUser = await Combination.findOne({
@@ -60,43 +67,37 @@ app.post("/save-combination", async (req, res) => {
       ? "This should not have been probable, but it really happened. You matched your previous combination! This counts as a WIN."
       : "\nNote: Any new combination you save with this same email will overwrite your previous one.";
 
-    const transporter = nodemailer.createTransport(
-      sgTransport({
-        auth: {
-          api_key: process.env.SENDGRID_API_KEY
-        }
-      })
-    );
-
-    await transporter.sendMail({
-      from: process.env.FROM_EMAIL,
+    const mails = [{
       to: email,
       subject: "Card Permutation DNA",
-      text: `Your Combination:\n${combination.join(", ")} \nYou are under the username, ${req.body.username || "Anonymous"}.\n\n${rarityMessage}\n\n${emailNote}`,
-    });
+      text: `Your Combination:\n${combination.join(", ")} \nYou are under the username, ${username}.\n\n${rarityMessage}\n\n${emailNote}`
+    }];
 
     if (matchingUser) {
       const winMessage = `This should not have been probable, but it really happened. MATCH FOUND! Your combination matches with another user.\n\nCombination:\n${combination.join(", ")}\n\nYou will be added to the leaderboard soon.`;
 
-      await transporter.sendMail({
-        from: process.env.FROM_EMAIL,
-        to: [email, matchingUser.email],
-        subject: "Card Combination Match Found!",
-        text: winMessage
+      [email, matchingUser.email].forEach(to => {
+        mails.push({ to, subject: "Card Combination Match Found!", text: winMessage });
       });
     }
+
+    const results = await Promise.allSettled(mails.map(sendMail));
+    results.filter(r => r.status === "rejected").forEach(r => console.error("Email error:", r.reason.message));
+    const emailSent = results[0].status === "fulfilled";
 
     res.json({
       message: isSelfWin
         ? "This should not have been probable, but it really happened. You matched your previous combination! YOU WIN."
         : matchingUser
           ? "Combination saved. MATCH FOUND with another user!"
-          : "Combination saved/updated and email sent successfully"
+          : emailSent
+            ? "Combination saved and e-mail sent!"
+            : "Combination saved, but the e-mail couldn't be sent."
     });
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Failed to save or send email" });
+    res.status(500).json({ error: "Failed to save the combination" });
   }
 });
 
@@ -186,4 +187,7 @@ function findMatches(deck1, deck2) {
 }
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  checkMailer();
+});
