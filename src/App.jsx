@@ -6,8 +6,11 @@ import CardSlot from './components/CardSlot';
 import Leaderboard from './pages/Leaderboard';
 import About from './pages/About';
 import { API_URL } from './api';
+import { playShuffle } from './shuffleAnimation';
 import { FaGithub, FaReddit } from "react-icons/fa";
 import logo from './assets/card-logo.svg';
+import logoInverted from './assets/card-logo-inverted.svg';
+import cardBack from './assets/card-back.svg';
 import portlogo from './assets/logo-inverted.png';
 
 
@@ -39,7 +42,8 @@ function App() {
   const [hasShuffled, setHasShuffled] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragCount, setDragCount] = useState(0);
-  const [shufflePhase, setShufflePhase] = useState('');
+  const [isShuffling, setIsShuffling] = useState(false);
+  const [isFlying, setIsFlying] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -47,7 +51,8 @@ function App() {
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState(null);
   const gridRef = useRef(null);
-  const isShuffling = shufflePhase !== '';
+  const canvasRef = useRef(null);
+  const backRef = useRef(null);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -65,25 +70,24 @@ function App() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const shuffleCards = () => {
-    const grid = gridRef.current;
-    const centerX = grid.offsetWidth / 2;
-    const centerY = grid.offsetHeight / 2;
-    [...grid.children].forEach((slot) => {
-      slot.style.setProperty('--pull-x', `${centerX - slot.offsetLeft - slot.offsetWidth / 2}px`);
-      slot.style.setProperty('--pull-y', `${centerY - slot.offsetTop - slot.offsetHeight / 2}px`);
-    });
+  const shuffleCards = async () => {
+    setIsShuffling(true);
+    if (revealed) {
+      setRevealed(false);
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
 
-    setShufflePhase('gathering');
-    setRevealed(false);
-    setTimeout(() => {
-      setCards(prev => fisherYatesShuffle(prev));
-      setHasShuffled(true);
-      setDragCount(0);
-      setDraggedIndex(null);
-      setShufflePhase('returning');
-      setTimeout(() => setShufflePhase(''), 650);
-    }, 1500);
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsFlying(true);
+      await playShuffle(canvasRef.current, gridRef.current, backRef.current).catch(console.error);
+    }
+
+    setCards(prev => fisherYatesShuffle(prev));
+    setHasShuffled(true);
+    setDragCount(0);
+    setDraggedIndex(null);
+    setIsFlying(false);
+    setIsShuffling(false);
   };
 
   const toggleReveal = () => {
@@ -167,21 +171,23 @@ function App() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setDraggedIndex(null)}
         >
-          <div className="table">
-            <div ref={gridRef} className={`card-grid ${shufflePhase}`}>
+          <div className={`table ${isFlying ? 'flying' : ''}`}>
+            <div ref={gridRef} className="card-grid">
               {cards.map((code, index) => (
                 <CardSlot
                   key={index}
                   index={index}
                   code={code}
                   revealed={revealed}
-                  disabled={dragCount >= dragLimit || isShuffling || saving}
+                  disabled={dragCount >= dragLimit || saving}
                 />
               ))}
             </div>
-            <div className={`shuffle-logo ${shufflePhase}`} aria-hidden="true">
-              <img src={logo} alt="" />
+            <canvas ref={canvasRef} className="shuffle-canvas" aria-hidden="true" />
+            <div className="shuffle-logo" aria-hidden="true">
+              <img src={logoInverted} alt="" />
             </div>
+            <img ref={backRef} src={cardBack} alt="" hidden />
           </div>
           <DragOverlay dropAnimation={null}>
             {draggedIndex !== null && (

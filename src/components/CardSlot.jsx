@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import Card from './Card';
 
@@ -23,4 +24,4 @@ const CardSlot = ({ index, code, revealed, disabled }) => {
   );
 };
 
-export default CardSlot;
+export default memo(CardSlot);
