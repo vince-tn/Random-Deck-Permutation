@@ -28,7 +28,7 @@ const sgTransport = require("nodemailer-sendgrid-transport");
 app.post("/save-combination", async (req, res) => {
   const { email, combination } = req.body;
 
-  if (!email || !Array.isArray(combination)) {
+  if (typeof email !== "string" || !email || !Array.isArray(combination)) {
     return res.status(400).json({ error: "Email and combination are required" });
   }
 

@@ -175,6 +175,7 @@ function App() {
         setCards(generateDeck());
         
       } else {
+        setSaving(false);
         alert(`Error: ${data.error}`);
       }
     } catch (error) {
@@ -212,13 +213,13 @@ function App() {
     <div className="app">
       <header className="app-header">
         <div className="header-left">
-          <a href="https://random-deck-permutation.vercel.app/" className="logo"><img src={logo} alt="logo" /></a>
+          <a href="https://www.randomdeckpermutation.site/" className="logo"><img src={logo} alt="logo" /></a>
           <button>RANDOMDECK</button>
         </div>
         <div className="header-right">
           <button onClick={() => setShowAbout(true)}>About</button>
           <button style={{ marginLeft: '5px' }} onClick={() => setShowLeaderboard(true)}>Leaderboard</button>
-          <button style={{ marginRight: '5px' }}><a href='https://www.paulalcantara.dev/'>Visit Me ☕︎</a></button>
+          <button style={{ marginRight: '5px' }}><a href='https://www.paulalcantara.site/'>Visit Me ☕︎</a></button>
         </div>
       </header>
 
@@ -305,8 +306,8 @@ function App() {
             </a>
             <a
               id='portfolio-icon'
-              href='https://www.paulalcantara.dev/'
-              target='blank'
+              href='https://www.paulalcantara.site/'
+              target='_blank'
               rel='noopener noreferrer'
               className='portfolio-icon'
             >
