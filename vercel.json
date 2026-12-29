@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/wake.js": { "maxDuration": 120 }
+    "api/*.js": { "maxDuration": 120 }
   },
   "crons": [
     { "path": "/api/wake", "schedule": "0 1 * * *" }

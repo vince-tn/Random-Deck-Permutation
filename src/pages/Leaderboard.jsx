@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Modal from "../components/Modal";
-import { API_URL } from "../api";
+import { API_URL, CACHED_LEADERBOARD_URL } from "../api";
 import "./Leaderboard.css";
 
 const symbols = { S: "\u2660\uFE0E", H: "\u2665\uFE0E", D: "\u2666\uFE0E", C: "\u2663\uFE0E" };
@@ -8,23 +8,24 @@ const symbols = { S: "\u2660\uFE0E", H: "\u2665\uFE0E", D: "\u2666\uFE0E", C: "\
 const Leaderboard = ({ onClose }) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    const fetchLeaderboard = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/leaderboard`);
-        if (!res.ok) throw new Error("Failed to fetch leaderboard");
-        const json = await res.json();
-        setData(json);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
+    let isLive = false;
+
+    const load = async (url, live) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch leaderboard");
+      const json = await res.json();
+      if (isLive) return;
+      isLive = live;
+      setData(json);
+      setLoading(false);
     };
 
-    fetchLeaderboard();
+    Promise.any([load(CACHED_LEADERBOARD_URL, false), load(`${API_URL}/api/leaderboard`, true)])
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   return (

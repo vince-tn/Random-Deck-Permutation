@@ -5,8 +5,11 @@ const mongoose = require("mongoose");
 const { sendMail, checkMailer } = require("./mailer");
 
 mongoose.connect(process.env.MONGO_URI)
-.then(() => console.log("MongoDB connected"))
-.catch(err => console.error("MongoDB connection error:", err));
+.then(() => {
+  console.log("MongoDB connected");
+  return refreshLeaderboard();
+})
+.catch(err => console.error("MongoDB error:", err));
 
 const combinationSchema = new mongoose.Schema({
   email: String,
@@ -40,7 +43,10 @@ app.post("/save-combination", async (req, res) => {
   }
 
   try {
-    const existing = await Combination.findOne({ email });
+    const [existing, matchingUser] = await Promise.all([
+      Combination.findOne({ email }),
+      Combination.findOne({ email: { $ne: email }, combination, username: { $exists: true } })
+    ]);
     let isSelfWin = false;
 
     if (existing) {
@@ -56,11 +62,7 @@ app.post("/save-combination", async (req, res) => {
       await Combination.create({ email, combination, username });
     }
 
-    const matchingUser = await Combination.findOne({
-      email: { $ne: email },
-      combination,
-      username: { $exists: true }
-    });
+    refreshLeaderboard().catch(err => console.error("Leaderboard error:", err.message));
 
     const rarityMessage = getRarityMessage(combination.length);
     const emailNote = isSelfWin
@@ -81,18 +83,14 @@ app.post("/save-combination", async (req, res) => {
       });
     }
 
-    const results = await Promise.allSettled(mails.map(sendMail));
-    results.filter(r => r.status === "rejected").forEach(r => console.error("Email error:", r.reason.message));
-    const emailSent = results[0].status === "fulfilled";
+    mails.forEach(mail => sendMail(mail).catch(err => console.error("Email error:", err.message)));
 
     res.json({
       message: isSelfWin
         ? "This should not have been probable, but it really happened. You matched your previous combination! YOU WIN."
         : matchingUser
           ? "Combination saved. MATCH FOUND with another user!"
-          : emailSent
-            ? "Combination saved and e-mail sent!"
-            : "Combination saved, but the e-mail couldn't be sent."
+          : "Combination saved! Your e-mail is on its way."
     });
 
   } catch (err) {
@@ -129,71 +127,95 @@ app.get("/health", async (req, res) => {
 
 app.get("/api/leaderboard", async (req, res) => {
   try {
-    const allCombinations = await Combination.find({});
-    const userBestMatch = new Map();
-
-    for (let i = 0; i < allCombinations.length; i++) {
-      for (let j = i + 1; j < allCombinations.length; j++) {
-        const user1 = allCombinations[i];
-        const user2 = allCombinations[j];
-        const match = findMatches(user1.combination, user2.combination);
-
-        if (match.length > 1) {
-          const prev1 = userBestMatch.get(user1.username);
-          if (!prev1 || match.length > prev1.length || (match.length === prev1.length && user2.savedAt < prev1.savedAt)) {
-            userBestMatch.set(user1.username, { otherUser: user2.username, match, length: match.length, savedAt: user2.savedAt });
-          }
-          const prev2 = userBestMatch.get(user2.username);
-          if (!prev2 || match.length > prev2.length || (match.length === prev2.length && user1.savedAt < prev2.savedAt)) {
-            userBestMatch.set(user2.username, { otherUser: user1.username, match, length: match.length, savedAt: user1.savedAt });
-          }
-        }
-      }
-    }
-
-    const seenPairs = new Set();
-    const leaderboard = [];
-
-    for (const [user, data] of userBestMatch.entries()) {
-      const pairKey = [user, data.otherUser].sort().join(",");
-      if (!seenPairs.has(pairKey)) {
-        seenPairs.add(pairKey);
-        leaderboard.push({ users: [user, data.otherUser], combination: data.match, length: data.length, savedAt: data.savedAt });
-      }
-    }
-
-    leaderboard.sort((a, b) => b.length - a.length || a.savedAt - b.savedAt);
-
-    const top10 = leaderboard.slice(0, 10).map((entry, idx) => ({
-      rank: idx + 1,
-      users: entry.users,
-      combination: entry.combination
-    }));
-
-    res.json(top10);
-
+    res.json(await (leaderboardCache || refreshLeaderboard()));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch leaderboard" });
   }
 });
 
+let leaderboardCache = null;
 
-function findMatches(deck1, deck2) {
-  let maxMatch = [];
+function refreshLeaderboard() {
+  const building = buildLeaderboard();
+  leaderboardCache = building;
+  building.catch(() => {
+    if (leaderboardCache === building) leaderboardCache = null;
+  });
+  return building;
+}
 
-  for (let i = 0; i < deck1.length; i++) {
-    for (let j = 0; j < deck2.length; j++) {
-      let k = 0;
-      while (i + k < deck1.length && j + k < deck2.length && deck1[i + k] === deck2[j + k]) {
-        k++;
-      }
-      if (k > maxMatch.length) {
-        maxMatch = deck1.slice(i, i + k);
+async function buildLeaderboard() {
+  const allCombinations = await Combination.find({}, "username combination savedAt").lean();
+  const positions = allCombinations.map(({ combination }) => getPositions(combination));
+  const userBestMatch = new Map();
+
+  const updateBest = (user, other, match) => {
+    const prev = userBestMatch.get(user.username);
+    if (!prev || match.length > prev.length || (match.length === prev.length && other.savedAt < prev.savedAt)) {
+      userBestMatch.set(user.username, { otherUser: other.username, match, length: match.length, savedAt: other.savedAt });
+    }
+  };
+
+  for (let i = 0; i < allCombinations.length; i++) {
+    for (let j = i + 1; j < allCombinations.length; j++) {
+      const user1 = allCombinations[i];
+      const user2 = allCombinations[j];
+      const match = findMatches(user1.combination, user2.combination, positions[j]);
+
+      if (match.length > 1) {
+        updateBest(user1, user2, match);
+        updateBest(user2, user1, match);
       }
     }
   }
-  return maxMatch;
+
+  const seenPairs = new Set();
+  const leaderboard = [];
+
+  for (const [user, data] of userBestMatch.entries()) {
+    const pairKey = [user, data.otherUser].sort().join(",");
+    if (!seenPairs.has(pairKey)) {
+      seenPairs.add(pairKey);
+      leaderboard.push({ users: [user, data.otherUser], combination: data.match, length: data.length, savedAt: data.savedAt });
+    }
+  }
+
+  leaderboard.sort((a, b) => b.length - a.length || a.savedAt - b.savedAt);
+
+  return leaderboard.slice(0, 10).map((entry, idx) => ({
+    rank: idx + 1,
+    users: entry.users,
+    combination: entry.combination
+  }));
+}
+
+function getPositions(deck) {
+  const positions = new Map();
+  deck.forEach((card, i) => {
+    if (positions.has(card)) positions.get(card).push(i);
+    else positions.set(card, [i]);
+  });
+  return positions;
+}
+
+function findMatches(deck1, deck2, positions2) {
+  let start = 0;
+  let longest = 0;
+
+  for (let i = 0; i < deck1.length - longest; i++) {
+    for (const j of positions2.get(deck1[i]) || []) {
+      let k = 1;
+      while (i + k < deck1.length && j + k < deck2.length && deck1[i + k] === deck2[j + k]) {
+        k++;
+      }
+      if (k > longest) {
+        longest = k;
+        start = i;
+      }
+    }
+  }
+  return deck1.slice(start, start + longest);
 }
 
 const PORT = process.env.PORT || 5000;
